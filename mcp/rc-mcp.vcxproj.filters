@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Source Files"><UniqueIdentifier>{059085f3-f7b9-4ffb-a706-278a3a84bbba}</UniqueIdentifier></Filter>
+    <Filter Include="Header Files"><UniqueIdentifier>{7c9daabb-9fcd-4364-86d1-b2b887db8eaf}</UniqueIdentifier></Filter>
+    <Filter Include="Common"><UniqueIdentifier>{9a7554c3-234c-4ef4-bed5-4a6779b24a9d}</UniqueIdentifier></Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="main.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="tools.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="targets.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="config.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="..\common\util.cpp"><Filter>Common</Filter></ClCompile>
+    <ClCompile Include="..\common\crypto.cpp"><Filter>Common</Filter></ClCompile>
+    <ClCompile Include="..\common\net.cpp"><Filter>Common</Filter></ClCompile>
+    <ClCompile Include="..\common\transport_win.cpp"><Filter>Common</Filter></ClCompile>
+    <ClCompile Include="..\common\transport_common.cpp"><Filter>Common</Filter></ClCompile>
+    <ClInclude Include="tools.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="targets.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="config.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="..\common\util.h"><Filter>Common</Filter></ClInclude>
+    <ClInclude Include="..\common\crypto.h"><Filter>Common</Filter></ClInclude>
+    <ClInclude Include="..\common\net.h"><Filter>Common</Filter></ClInclude>
+    <ClInclude Include="..\common\transport.h"><Filter>Common</Filter></ClInclude>
+    <ClInclude Include="..\common\protocol.h"><Filter>Common</Filter></ClInclude>
+    <ClInclude Include="..\common\log.h"><Filter>Common</Filter></ClInclude>
+  </ItemGroup>
+</Project>

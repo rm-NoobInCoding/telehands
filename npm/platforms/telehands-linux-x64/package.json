@@ -1,0 +1,22 @@
+{
+  "name": "telehands-linux-x64",
+  "version": "0.0.0-dev",
+  "description": "Linux x64 binaries (rc-mcp, rc-agent; fully static, glibc or musl) for the telehands package. Install telehands instead of this package.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rm-NoobInCoding/telehands.git",
+    "directory": "npm/platforms/telehands-linux-x64"
+  },
+  "homepage": "https://github.com/rm-NoobInCoding/telehands#readme",
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "files": [
+    "bin"
+  ],
+  "preferUnplugged": true
+}

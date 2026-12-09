@@ -1,0 +1,39 @@
+{
+  "name": "telehands",
+  "version": "0.0.0-dev",
+  "description": "Let your AI coding agent (Claude Code, Codex, OpenClaw, any MCP client) work on another Windows or Linux machine: an MCP server plus a one-file, end-to-end encrypted remote agent.",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "ai-agent",
+    "remote",
+    "remote-execution",
+    "claude-code",
+    "codex"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rm-NoobInCoding/telehands.git",
+    "directory": "npm/telehands"
+  },
+  "homepage": "https://github.com/rm-NoobInCoding/telehands#readme",
+  "bugs": "https://github.com/rm-NoobInCoding/telehands/issues",
+  "bin": {
+    "telehands": "bin/telehands.js",
+    "rc-mcp": "bin/rc-mcp.js",
+    "rc-agent": "bin/rc-agent.js"
+  },
+  "files": [
+    "bin",
+    "lib"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "optionalDependencies": {
+    "telehands-linux-x64": "0.0.0-dev",
+    "telehands-win32-x64": "0.0.0-dev"
+  }
+}

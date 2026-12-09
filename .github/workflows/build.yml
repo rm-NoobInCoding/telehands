@@ -1,0 +1,114 @@
+# Builds rc-agent and rc-mcp for Windows x64 (MSBuild) and Linux x64 (CMake, fully static), tests the npm packages
+# against the new binaries, and uploads the binaries as the artifacts "windows-x64" and "linux-x64".
+# Used by ci.yml (pushes, pull requests) and release.yml (version tags).
+name: Build
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  # vcpkg in classic mode (no manifest), pinned so every build uses the same library versions.
+  VCPKG_COMMIT: 7281d8d64321f945f296e696d8561f68c8186c67
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # vcpkg's binary cache: libraries are rebuilt only when the runner image or this file changes.
+      - name: vcpkg cache key
+        id: vcpkg-key
+        shell: bash
+        run: echo "key=vcpkg-$ImageOS-$ImageVersion-${{ hashFiles('.github/workflows/build.yml') }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/vcpkg-cache
+          key: ${{ steps.vcpkg-key.outputs.key }}
+
+      - name: Install vcpkg and the libraries (x64-windows-static)
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $root = Join-Path $env:RUNNER_TEMP 'vcpkg'
+          $env:VCPKG_DEFAULT_BINARY_CACHE = Join-Path $env:RUNNER_TEMP 'vcpkg-cache'
+          New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          git init -q $root
+          git -C $root fetch -q --depth 1 https://github.com/microsoft/vcpkg $env:VCPKG_COMMIT
+          git -C $root checkout -q FETCH_HEAD
+          & "$root\bootstrap-vcpkg.bat" -disableMetrics
+          & "$root\vcpkg.exe" install libsodium nlohmann-json pcre2 cpp-httplib --triplet x64-windows-static --clean-after-build
+          & "$root\vcpkg.exe" integrate install
+
+      - name: Build (MSBuild, Release x64)
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -format json |
+                ConvertFrom-Json | Select-Object -First 1
+          # The projects use Visual Studio 2026 (v145). On an image with only VS 2022, the same C++20 code builds with v143.
+          $toolset = if ([version]$vs.installationVersion -ge [version]'18.0') { 'v145' } else { 'v143' }
+          Write-Host "Visual Studio $($vs.installationVersion), toolset $toolset"
+          & (Join-Path $vs.installationPath 'MSBuild\Current\Bin\amd64\MSBuild.exe') Telehands.sln /m /nologo /v:minimal `
+              /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=$toolset
+
+      - name: Test the npm packages
+        shell: bash
+        run: |
+          node npm/stage.mjs 0.0.0-ci --win32-x64 bin/Release
+          node npm/smoke-test.mjs --install
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-x64
+          path: |
+            bin/Release/rc-agent.exe
+            bin/Release/rc-mcp.exe
+          if-no-files-found: error
+
+  linux:
+    name: Linux x64
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: vcpkg cache key
+        id: vcpkg-key
+        run: echo "key=vcpkg-$ImageOS-$ImageVersion-${{ hashFiles('.github/workflows/build.yml') }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/vcpkg-cache
+          key: ${{ steps.vcpkg-key.outputs.key }}
+
+      - name: Install vcpkg and the libraries (x64-linux)
+        run: |
+          root="$RUNNER_TEMP/vcpkg"
+          export VCPKG_DEFAULT_BINARY_CACHE="$RUNNER_TEMP/vcpkg-cache"
+          mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+          git init -q "$root"
+          git -C "$root" fetch -q --depth 1 https://github.com/microsoft/vcpkg "$VCPKG_COMMIT"
+          git -C "$root" checkout -q FETCH_HEAD
+          "$root/bootstrap-vcpkg.sh" -disableMetrics
+          "$root/vcpkg" install libsodium nlohmann-json pcre2 cpp-httplib openssl --triplet x64-linux --clean-after-build
+          echo "VCPKG_ROOT=$root" >> "$GITHUB_ENV"
+
+      - name: Build (CMake, fully static)
+        run: bash scripts/build-linux.sh
+
+      - name: Test the npm packages
+        run: |
+          node npm/stage.mjs 0.0.0-ci --linux-x64 bin/linux-x64
+          node npm/smoke-test.mjs --install
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-x64
+          path: |
+            bin/linux-x64/rc-agent-linux-x64
+            bin/linux-x64/rc-mcp
+          if-no-files-found: error

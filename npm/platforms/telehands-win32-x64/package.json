@@ -1,0 +1,22 @@
+{
+  "name": "telehands-win32-x64",
+  "version": "0.0.0-dev",
+  "description": "Windows x64 binaries (rc-mcp.exe, rc-agent.exe) for the telehands package. Install telehands instead of this package.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rm-NoobInCoding/telehands.git",
+    "directory": "npm/platforms/telehands-win32-x64"
+  },
+  "homepage": "https://github.com/rm-NoobInCoding/telehands#readme",
+  "os": [
+    "win32"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "files": [
+    "bin"
+  ],
+  "preferUnplugged": true
+}

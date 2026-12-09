@@ -1,0 +1,158 @@
+# Publishes a release when a version tag is pushed:
+#   1. set the new version in kVersion (common/protocol.h), commit, push
+#   2. git tag v1.2.3 && git push origin v1.2.3
+# The tag must match kVersion. Both platforms are built, the GitHub release gets the binaries and archives, and the npm
+# packages telehands, telehands-win32-x64 and telehands-linux-x64 are published. A tag like v1.2.3-beta.1 makes a
+# pre-release and publishes to the npm tag "next" instead of "latest".
+#
+# npm needs either the repository secret NPM_TOKEN (an npm access token allowed to publish these packages) or trusted
+# publishing set up on npmjs.com for each package (repository rm-NoobInCoding/telehands, workflow release.yml).
+#
+# Started by hand (Actions > Release > Run workflow) it is a dry run of the current kVersion: same builds and packages,
+# nothing is published; the release files are kept as the artifact "release-dry-run".
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  version:
+    name: Check version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      npm-tag: ${{ steps.version.outputs.npm-tag }}
+      dry-run: ${{ steps.version.outputs.dry-run }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        run: |
+          code=$(sed -nE 's/.*kVersion = "([^"]+)".*/\1/p' common/protocol.h)
+          [ -n "$code" ] || { echo "::error::kVersion not found in common/protocol.h"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version="${GITHUB_REF_NAME#v}"
+            if [ "$version" != "$code" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match kVersion \"$code\" in common/protocol.h"
+              exit 1
+            fi
+            echo "dry-run=false" >> "$GITHUB_OUTPUT"
+          else
+            version="$code"
+            echo "dry-run=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Dry run of version $version: nothing is published."
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          case "$version" in
+            *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT"; echo "npm-tag=next" >> "$GITHUB_OUTPUT" ;;
+            *)   echo "prerelease=false" >> "$GITHUB_OUTPUT"; echo "npm-tag=latest" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+  build:
+    name: Build
+    needs: version
+    uses: ./.github/workflows/build.yml
+
+  github-release:
+    name: GitHub release
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      - name: Package
+        run: |
+          win="telehands-$VERSION-windows-x64"
+          lin="telehands-$VERSION-linux-x64"
+          mkdir -p dist "$win/scripts" "$lin/scripts"
+          cp artifacts/windows-x64/rc-agent.exe artifacts/windows-x64/rc-mcp.exe README.md LICENSE "$win/"
+          cp scripts/rc-claude.ps1 scripts/rc-claude.cmd "$win/scripts/"
+          cp artifacts/linux-x64/rc-agent-linux-x64 "$lin/rc-agent"
+          cp artifacts/linux-x64/rc-mcp README.md LICENSE "$lin/"
+          cp scripts/rc-claude.sh "$lin/scripts/"
+          chmod 755 "$lin/rc-agent" "$lin/rc-mcp" "$lin/scripts/rc-claude.sh"
+          zip -qr "dist/$win.zip" "$win"
+          tar -czf "dist/$lin.tar.gz" "$lin"
+          # rc-agent on its own as well: it is the only file the target machine needs
+          cp artifacts/windows-x64/rc-agent.exe dist/rc-agent.exe
+          cp artifacts/linux-x64/rc-agent-linux-x64 dist/rc-agent-linux-x64
+          chmod 755 dist/rc-agent-linux-x64
+          (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Publish the release
+        if: needs.version.outputs.dry-run != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" dist/* --clobber      # re-run: replace the files
+          else
+            flags=()
+            [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+            gh release create "$tag" dist/* --verify-tag --title "Telehands $tag" --generate-notes "${flags[@]}"
+          fi
+
+      - name: Keep the release files (dry run)
+        if: needs.version.outputs.dry-run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-dry-run
+          path: dist/
+
+  npm:
+    name: npm packages
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # npm provenance and trusted publishing
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Stage and test the packages
+        run: |
+          node npm/stage.mjs "$VERSION" --win32-x64 artifacts/windows-x64 --linux-x64 artifacts/linux-x64
+          node npm/smoke-test.mjs --install
+
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_TAG: ${{ needs.version.outputs.npm-tag }}
+          DRY_RUN: ${{ needs.version.outputs.dry-run }}
+        run: |
+          # Platform packages first: telehands depends on them.
+          for pkg in telehands-win32-x64 telehands-linux-x64 telehands; do
+            if [ "$DRY_RUN" = true ]; then
+              npm publish "./npm/dist/$pkg" --dry-run --access public --tag "$NPM_TAG"
+            elif npm view "$pkg@$VERSION" version > /dev/null 2>&1; then
+              echo "$pkg@$VERSION is already on npm"
+            else
+              npm publish "./npm/dist/$pkg" --access public --provenance --tag "$NPM_TAG"
+            fi
+          done
