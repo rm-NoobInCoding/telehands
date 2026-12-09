@@ -84,7 +84,8 @@ msbuild Telehands.sln /p:Configuration=Release /p:Platform=x64
 
 The output is `bin\Release\rc-agent.exe` and `bin\Release\rc-mcp.exe`, built with the static CRT and using only Windows system DLLs.
 
-**Linux** (CMake, also works in WSL): g++ ≥ 13 and vcpkg in classic mode (no manifest).
+**Linux** (CMake, also works in WSL): g++ ≥ 13, vcpkg in classic mode (no manifest), and the autotools vcpkg needs
+for libsodium (`sudo apt install autoconf autoconf-archive automake libtool` on Debian/Ubuntu).
 
 ```
 vcpkg install libsodium nlohmann-json pcre2 cpp-httplib openssl --triplet x64-linux

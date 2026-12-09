@@ -20,15 +20,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # vcpkg's binary cache: libraries are rebuilt only when the runner image or this file changes.
+      # vcpkg's binary cache (content-addressed, so an older cache is safe to restore): libraries are rebuilt only
+      # when the runner image, the vcpkg commit or the compiler changes.
       - name: vcpkg cache key
         id: vcpkg-key
         shell: bash
-        run: echo "key=vcpkg-$ImageOS-$ImageVersion-${{ hashFiles('.github/workflows/build.yml') }}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "prefix=vcpkg-$ImageOS-$ImageVersion-" >> "$GITHUB_OUTPUT"
+          echo "key=vcpkg-$ImageOS-$ImageVersion-${{ hashFiles('.github/workflows/build.yml') }}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/vcpkg-cache
           key: ${{ steps.vcpkg-key.outputs.key }}
+          restore-keys: ${{ steps.vcpkg-key.outputs.prefix }}
 
       - name: Install vcpkg and the libraries (x64-windows-static)
         shell: pwsh
@@ -79,11 +83,19 @@ jobs:
 
       - name: vcpkg cache key
         id: vcpkg-key
-        run: echo "key=vcpkg-$ImageOS-$ImageVersion-${{ hashFiles('.github/workflows/build.yml') }}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "prefix=vcpkg-$ImageOS-$ImageVersion-" >> "$GITHUB_OUTPUT"
+          echo "key=vcpkg-$ImageOS-$ImageVersion-${{ hashFiles('.github/workflows/build.yml') }}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/vcpkg-cache
           key: ${{ steps.vcpkg-key.outputs.key }}
+          restore-keys: ${{ steps.vcpkg-key.outputs.prefix }}
+
+      - name: Install build tools (vcpkg's libsodium port runs autoreconf)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends autoconf autoconf-archive automake libtool
 
       - name: Install vcpkg and the libraries (x64-linux)
         run: |

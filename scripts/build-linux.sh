@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds rc-agent and rc-mcp for Linux x64 (fully static) into bin/linux-x64/.
-# Needs: g++ (C++20), cmake + ninja (vcpkg's own copies are used if missing), vcpkg in classic mode with
+# Needs: g++ (C++20), cmake + ninja (vcpkg's own copies are used if missing), autoconf autoconf-archive automake libtool
+#   (for vcpkg's libsodium port), vcpkg in classic mode with
 #   vcpkg install libsodium nlohmann-json pcre2 cpp-httplib openssl --triplet x64-linux
 # Set VCPKG_ROOT if vcpkg is not in /opt/vcpkg or ~/vcpkg.
 set -euo pipefail
