@@ -1,21 +1,26 @@
-# Publishes a release when a version tag is pushed:
-#   1. set the new version in kVersion (common/protocol.h), commit, push
-#   2. git tag v1.2.3 && git push origin v1.2.3
-# The tag must match kVersion. Both platforms are built, the GitHub release gets the binaries and archives, and the npm
-# packages telehands, telehands-win32-x64 and telehands-linux-x64 are published. A tag like v1.2.3-beta.1 makes a
-# pre-release and publishes to the npm tag "next" instead of "latest".
+# Publishes a release of the version in kVersion (common/protocol.h). Set the new version there, commit, push, then either
+#   * Actions > Release > Run workflow with "Publish" checked: tags v<kVersion> on the chosen branch's commit, or
+#   * git tag v1.2.3 && git push origin v1.2.3 (the tag must match kVersion).
+# Both platforms are built, the GitHub release gets the binaries and archives, and the npm packages telehands,
+# telehands-win32-x64 and telehands-linux-x64 are published. A version like 1.2.3-beta.1 makes a pre-release and
+# publishes to the npm tag "next" instead of "latest".
 #
 # npm needs either the repository secret NPM_TOKEN (an npm access token allowed to publish these packages) or trusted
 # publishing set up on npmjs.com for each package (repository rm-NoobInCoding/telehands, workflow release.yml).
 #
-# Started by hand (Actions > Release > Run workflow) it is a dry run of the current kVersion: same builds and packages,
-# nothing is published; the release files are kept as the artifact "release-dry-run".
+# Run by hand with "Publish" unchecked it is a dry run: same builds and packages, nothing is published; the release
+# files are kept as the artifact "release-dry-run".
 name: Release
 
 on:
   push:
     tags: ['v*.*.*']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish: tag v<kVersion> on this commit, create the GitHub release, publish to npm. Unchecked: dry run.'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,12 +34,15 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
       prerelease: ${{ steps.version.outputs.prerelease }}
       npm-tag: ${{ steps.version.outputs.npm-tag }}
       dry-run: ${{ steps.version.outputs.dry-run }}
     steps:
       - uses: actions/checkout@v7
       - id: version
+        env:
+          PUBLISH: ${{ inputs.publish }}
         run: |
           code=$(sed -nE 's/.*kVersion = "([^"]+)".*/\1/p' common/protocol.h)
           [ -n "$code" ] || { echo "::error::kVersion not found in common/protocol.h"; exit 1; }
@@ -44,13 +52,29 @@ jobs:
               echo "::error::Tag $GITHUB_REF_NAME does not match kVersion \"$code\" in common/protocol.h"
               exit 1
             fi
+            tag="$GITHUB_REF_NAME"
             echo "dry-run=false" >> "$GITHUB_OUTPUT"
           else
             version="$code"
-            echo "dry-run=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::Dry run of version $version: nothing is published."
+            tag="v$version"
+            if [ "$PUBLISH" = true ]; then
+              # The release creates the tag on this commit. An existing tag must already point here (re-run).
+              if git fetch -q --depth=1 origin "+refs/tags/$tag:refs/tags/$tag" 2> /dev/null; then
+                at=$(git rev-parse "$tag^{commit}")
+                if [ "$at" != "$GITHUB_SHA" ]; then
+                  echo "::error::Tag $tag already exists on commit $at. Set a new version in kVersion (common/protocol.h) first."
+                  exit 1
+                fi
+              fi
+              echo "dry-run=false" >> "$GITHUB_OUTPUT"
+              echo "::notice::Publishing $tag from commit $GITHUB_SHA."
+            else
+              echo "dry-run=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::Dry run of version $version: nothing is published. Check \"Publish\" to release it."
+            fi
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
           case "$version" in
             *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT"; echo "npm-tag=next" >> "$GITHUB_OUTPUT" ;;
             *)   echo "prerelease=false" >> "$GITHUB_OUTPUT"; echo "npm-tag=latest" >> "$GITHUB_OUTPUT" ;;
@@ -98,15 +122,16 @@ jobs:
         if: needs.version.outputs.dry-run != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
-          tag="$GITHUB_REF_NAME"
-          if gh release view "$tag" > /dev/null 2>&1; then
-            gh release upload "$tag" dist/* --clobber      # re-run: replace the files
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber      # re-run: replace the files
           else
             flags=()
             [ "$PRERELEASE" = true ] && flags+=(--prerelease)
-            gh release create "$tag" dist/* --verify-tag --title "Telehands $tag" --generate-notes "${flags[@]}"
+            # --target only matters for a run started by hand: the tag does not exist yet and is created on this commit.
+            gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Telehands $TAG" --generate-notes "${flags[@]}"
           fi
 
       - name: Keep the release files (dry run)

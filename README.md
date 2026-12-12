@@ -104,13 +104,14 @@ static-glibc linker warnings during the build are expected.
   binaries and checks them: MCP `initialize` through `npx telehands`, and `telehands agent --help`.
 * **Releases** (`.github/workflows/release.yml`):
   1. Set the new version in `kVersion` (`common/protocol.h`), commit and push.
-  2. `git tag v0.3.0 && git push origin v0.3.0`
+  2. Either Actions > Release > Run workflow with **Publish** checked (it tags `v<kVersion>` on the latest commit of the
+     chosen branch), or `git tag v0.3.0 && git push origin v0.3.0` (the tag must match `kVersion`).
 
-  The workflow checks that the tag matches `kVersion`, builds both platforms, creates the GitHub release (the archives,
-  the bare `rc-agent` files and `SHA256SUMS.txt`), and publishes the npm packages `telehands`, `telehands-win32-x64` and
-  `telehands-linux-x64` with provenance. A tag like `v0.3.0-beta.1` makes a pre-release and goes to the npm tag `next`.
-  Running the workflow by hand (Actions > Release > Run workflow) is a dry run: same builds and packages, nothing
-  published.
+  The workflow builds both platforms, creates the GitHub release (the archives, the bare `rc-agent` files and
+  `SHA256SUMS.txt`), and publishes the npm packages `telehands`, `telehands-win32-x64` and `telehands-linux-x64` with
+  provenance. A version like `0.3.0-beta.1` makes a pre-release and goes to the npm tag `next`. Run by hand with
+  **Publish** unchecked, it is a dry run: same builds and packages, nothing published; the release files are kept as the
+  run's `release-dry-run` artifact.
 * **npm access:** add an npm access token that may publish these packages as the repository secret `NPM_TOKEN`
   (Settings > Secrets and variables > Actions). Once the packages exist on npm you can switch to trusted publishing
   instead (on npmjs.com, for each package: repository `rm-NoobInCoding/telehands`, workflow `release.yml`) and delete the
