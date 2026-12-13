@@ -1,12 +1,13 @@
 # Publishes a release of the version in kVersion (common/protocol.h). Set the new version there, commit, push, then either
 #   * Actions > Release > Run workflow with "Publish" checked: tags v<kVersion> on the chosen branch's commit, or
 #   * git tag v1.2.3 && git push origin v1.2.3 (the tag must match kVersion).
-# Both platforms are built, the GitHub release gets the binaries and archives, and the npm packages telehands,
-# telehands-win32-x64 and telehands-linux-x64 are published. A version like 1.2.3-beta.1 makes a pre-release and
-# publishes to the npm tag "next" instead of "latest".
+# Both platforms are built, the GitHub release gets the binaries and archives, and the npm package telehands (with the
+# programs for both platforms) is published. A version like 1.2.3-beta.1 makes a pre-release and publishes to the npm
+# tag "next" instead of "latest".
 #
-# npm needs either the repository secret NPM_TOKEN (an npm access token allowed to publish these packages) or trusted
-# publishing set up on npmjs.com for each package (repository rm-NoobInCoding/telehands, workflow release.yml).
+# npm needs either the repository secret NPM_TOKEN (a granular npm access token with read and write access and "bypass
+# 2FA") or trusted publishing set up on npmjs.com for the package (repository rm-NoobInCoding/telehands, workflow
+# release.yml).
 #
 # Run by hand with "Publish" unchecked it is a dry run: same builds and packages, nothing is published; the release
 # files are kept as the artifact "release-dry-run".
@@ -160,7 +161,7 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
 
-      - name: Stage and test the packages
+      - name: Stage and test the package
         run: |
           node npm/stage.mjs "$VERSION" --win32-x64 artifacts/windows-x64 --linux-x64 artifacts/linux-x64
           node npm/smoke-test.mjs --install
@@ -171,13 +172,10 @@ jobs:
           NPM_TAG: ${{ needs.version.outputs.npm-tag }}
           DRY_RUN: ${{ needs.version.outputs.dry-run }}
         run: |
-          # Platform packages first: telehands depends on them.
-          for pkg in telehands-win32-x64 telehands-linux-x64 telehands; do
-            if [ "$DRY_RUN" = true ]; then
-              npm publish "./npm/dist/$pkg" --dry-run --access public --tag "$NPM_TAG"
-            elif npm view "$pkg@$VERSION" version > /dev/null 2>&1; then
-              echo "$pkg@$VERSION is already on npm"
-            else
-              npm publish "./npm/dist/$pkg" --access public --provenance --tag "$NPM_TAG"
-            fi
-          done
+          if [ "$DRY_RUN" = true ]; then
+            npm publish ./npm/dist/telehands --dry-run --access public --tag "$NPM_TAG"
+          elif npm view "telehands@$VERSION" version > /dev/null 2>&1; then
+            echo "telehands@$VERSION is already on npm"
+          else
+            npm publish ./npm/dist/telehands --access public --provenance --tag "$NPM_TAG"
+          fi

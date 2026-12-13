@@ -3,8 +3,8 @@
 //   1. `telehands` started like an MCP client starts it: initialize on stdin must come back from rc-mcp as
 //      serverInfo.name "telehands", and rc-mcp must exit by itself once stdin closes;
 //   2. `telehands agent --help` must reach rc-agent.
-// With --install it first packs the packages and installs the tarballs into a temporary project, so the test also covers
-// what npm itself does: which files end up in the package, the executable bit, and finding the platform package.
+// With --install it first packs the package and installs the tarball into a temporary project, so the test also covers
+// what npm itself does: which files end up in the package and the executable bit.
 //
 //   node npm/smoke-test.mjs [--install] [DIST_DIR]
 import { spawn, spawnSync } from 'node:child_process';
@@ -32,17 +32,14 @@ function npm(argv, cwd) {
 function installPackages() {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'telehands-smoke-'));
   process.on('exit', () => fs.rmSync(work, { recursive: true, force: true }));
-  const platformPkg = `telehands-${process.platform}-${process.arch}`;
-  const tarballs = ['telehands', platformPkg].map((name) => {
-    if (!fs.existsSync(path.join(distDir, name))) fail(`${name} is not staged in ${distDir}`);
-    return path.join(work, npm(['pack', '--silent', '--pack-destination', work], path.join(distDir, name)).split(/\r?\n/).pop());
-  });
+  const pkgDir = path.join(distDir, 'telehands');
+  if (!fs.existsSync(path.join(pkgDir, 'package.json'))) fail(`telehands is not staged in ${distDir}`);
+  const tarball = path.join(work, npm(['pack', '--silent', '--pack-destination', work], pkgDir).split(/\r?\n/).pop());
   const app = path.join(work, 'app');
   fs.mkdirSync(app);
   fs.writeFileSync(path.join(app, 'package.json'), '{ "name": "smoke-test-app", "private": true }\n');
-  // The other platform's package is not on npm for this version: as an optional dependency it is skipped.
-  npm(['install', '--no-audit', '--no-fund', '--loglevel=error', ...tarballs.reverse()], app);
-  console.log(`ok  npm install ${tarballs.map((t) => path.basename(t)).join(' ')}`);
+  npm(['install', '--no-audit', '--no-fund', '--loglevel=error', tarball], app);
+  console.log(`ok  npm install ${path.basename(tarball)}`);
   return path.join(app, 'node_modules', 'telehands', 'bin', 'telehands.js');
 }
 

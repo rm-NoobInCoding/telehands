@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// Assembles the npm packages, ready to publish or test, in npm/dist (or --out DIR):
-//   telehands            the commands telehands / rc-mcp / rc-agent; they start the binaries of the package below
-//   telehands-win32-x64  rc-mcp.exe, rc-agent.exe       (staged only with --win32-x64)
-//   telehands-linux-x64  rc-mcp, rc-agent, fully static (staged only with --linux-x64)
-// Every package gets the same version (also in telehands' optionalDependencies) and the LICENSE.
+// Assembles the npm package telehands, ready to publish or test, in npm/dist/telehands (or --out DIR): the commands
+// telehands / rc-mcp / rc-agent from npm/telehands, the LICENSE, and the native programs of every platform given:
+//   native/win32-x64/rc-mcp.exe, rc-agent.exe   (with --win32-x64)
+//   native/linux-x64/rc-mcp, rc-agent           (with --linux-x64; fully static)
+// One package for all platforms: npm's spam detection refused platform package names like telehands-win32-x64.
 //
 //   node npm/stage.mjs <version> [--win32-x64 DIR] [--linux-x64 DIR] [--out DIR]
 //
 // DIR is a build output folder: bin/Release (rc-agent.exe, rc-mcp.exe) or bin/linux-x64 (rc-agent-linux-x64, rc-mcp).
+// A release stages both platforms; CI stages only the one it built, to test it.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,40 +42,27 @@ while (args.length) {
   else if (flag.startsWith('--') && PLATFORMS[flag.slice(2)]) builds[flag.slice(2)] = path.resolve(value);
   else die(`unknown option ${flag}`);
 }
+if (!Object.keys(builds).length) die('give at least one of --win32-x64 DIR, --linux-x64 DIR');
 
-function stagePackage(srcDir, name, edit) {
-  const dest = path.join(outDir, name);
-  fs.rmSync(dest, { recursive: true, force: true });
-  fs.cpSync(srcDir, dest, { recursive: true });
-  const file = path.join(dest, 'package.json');
-  const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
-  pkg.version = version;
-  if (edit) edit(pkg);
-  fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n');
-  fs.copyFileSync(path.join(repoDir, 'LICENSE'), path.join(dest, 'LICENSE'));
-  return dest;
-}
-
-fs.mkdirSync(outDir, { recursive: true });
-stagePackage(path.join(npmDir, 'telehands'), 'telehands', (pkg) => {
-  for (const dep of Object.keys(pkg.optionalDependencies)) pkg.optionalDependencies[dep] = version;
-});
+const dest = path.join(outDir, 'telehands');
+fs.rmSync(dest, { recursive: true, force: true });
+fs.cpSync(path.join(npmDir, 'telehands'), dest, { recursive: true });
+const manifest = path.join(dest, 'package.json');
+const pkg = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+pkg.version = version;
+fs.writeFileSync(manifest, JSON.stringify(pkg, null, 2) + '\n');
+fs.copyFileSync(path.join(repoDir, 'LICENSE'), path.join(dest, 'LICENSE'));
 console.log(`telehands@${version}`);
 
-for (const [platform, files] of Object.entries(PLATFORMS)) {
-  const name = `telehands-${platform}`;
-  fs.rmSync(path.join(outDir, name), { recursive: true, force: true });
-  const buildDir = builds[platform];
-  if (!buildDir) continue;
-  const dest = stagePackage(path.join(npmDir, 'platforms', name), name);
-  const binDir = path.join(dest, 'bin');
-  fs.mkdirSync(binDir, { recursive: true });
-  for (const [target, candidates] of Object.entries(files)) {
+for (const [platform, buildDir] of Object.entries(builds)) {
+  const nativeDir = path.join(dest, 'native', platform);
+  fs.mkdirSync(nativeDir, { recursive: true });
+  for (const [target, candidates] of Object.entries(PLATFORMS[platform])) {
     const src = candidates.map((c) => path.join(buildDir, c)).find((p) => fs.existsSync(p));
     if (!src) die(`${candidates.join(' or ')} not found in ${buildDir}`);
-    fs.copyFileSync(src, path.join(binDir, target));
-    fs.chmodSync(path.join(binDir, target), 0o755);
+    fs.copyFileSync(src, path.join(nativeDir, target));
+    fs.chmodSync(path.join(nativeDir, target), 0o755);
   }
-  console.log(`${name}@${version}: ${Object.keys(files).join(', ')} from ${buildDir}`);
+  console.log(`  native/${platform}: ${Object.keys(PLATFORMS[platform]).join(', ')} from ${buildDir}`);
 }
-console.log(`staged in ${outDir}`);
+console.log(`staged in ${dest}`);

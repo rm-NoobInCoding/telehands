@@ -1,4 +1,4 @@
-# Builds rc-agent and rc-mcp for Windows x64 (MSBuild) and Linux x64 (CMake, fully static), tests the npm packages
+# Builds rc-agent and rc-mcp for Windows x64 (MSBuild) and Linux x64 (CMake, fully static), tests the npm package
 # against the new binaries, and uploads the binaries as the artifacts "windows-x64" and "linux-x64".
 # Used by ci.yml (pushes, pull requests) and release.yml (version tags).
 name: Build

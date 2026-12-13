@@ -100,22 +100,23 @@ static-glibc linker warnings during the build are expected.
 ## CI and releases
 
 * **CI** (`.github/workflows/ci.yml`): every push to `main` and every pull request builds both platforms with the same
-  tools as above (vcpkg classic mode, pinned commit, static triplets), then installs the npm packages built from the new
-  binaries and checks them: MCP `initialize` through `npx telehands`, and `telehands agent --help`.
+  tools as above (vcpkg classic mode, pinned commit, static triplets), then installs the npm package built from the new
+  binaries and checks it: MCP `initialize` through `npx telehands`, and `telehands agent --help`.
 * **Releases** (`.github/workflows/release.yml`):
   1. Set the new version in `kVersion` (`common/protocol.h`), commit and push.
   2. Either Actions > Release > Run workflow with **Publish** checked (it tags `v<kVersion>` on the latest commit of the
      chosen branch), or `git tag v0.3.0 && git push origin v0.3.0` (the tag must match `kVersion`).
 
   The workflow builds both platforms, creates the GitHub release (the archives, the bare `rc-agent` files and
-  `SHA256SUMS.txt`), and publishes the npm packages `telehands`, `telehands-win32-x64` and `telehands-linux-x64` with
-  provenance. A version like `0.3.0-beta.1` makes a pre-release and goes to the npm tag `next`. Run by hand with
-  **Publish** unchecked, it is a dry run: same builds and packages, nothing published; the release files are kept as the
-  run's `release-dry-run` artifact.
-* **npm access:** add an npm access token that may publish these packages as the repository secret `NPM_TOKEN`
-  (Settings > Secrets and variables > Actions). Once the packages exist on npm you can switch to trusted publishing
-  instead (on npmjs.com, for each package: repository `rm-NoobInCoding/telehands`, workflow `release.yml`) and delete the
-  token.
+  `SHA256SUMS.txt`), and publishes the npm package `telehands` with provenance. It is one package with the programs for
+  both platforms (`native/win32-x64`, `native/linux-x64`); separate platform packages are not possible, because npm's
+  spam detection refuses names like `telehands-win32-x64`. A version like `0.3.0-beta.1` makes a pre-release and goes to
+  the npm tag `next`. Run by hand with **Publish** unchecked, it is a dry run: same builds and package, nothing
+  published; the release files are kept as the run's `release-dry-run` artifact.
+* **npm access:** add a granular npm access token (read and write, **Bypass two-factor authentication** checked) as the
+  repository secret `NPM_TOKEN` (Settings > Secrets and variables > Actions). Once `telehands` exists on npm you can
+  switch to trusted publishing instead (on npmjs.com, package settings: repository `rm-NoobInCoding/telehands`, workflow
+  `release.yml`) and delete the token.
 
 ## Security model
 
@@ -167,8 +168,8 @@ agent/    rc-agent: server (handshake, sealed calls), network (public IP check),
 mcp/      rc-mcp: stdio MCP server, targets (connect/discovery/retries), tools, config (`rc-mcp config`)
 scripts/  rc-claude.ps1 / rc-claude.cmd / rc-claude.sh launchers for Claude Code, build-linux.sh
 build/    common.props (MSBuild: C++20, static CRT, vcpkg static triplet)
-npm/      telehands (the npm command: starts the right binary), platforms/telehands-{win32,linux}-x64 (the binaries),
-          stage.mjs (assembles the packages in npm/dist), smoke-test.mjs (runs them like an MCP client)
+npm/      telehands (the npm command: starts the right binary from native/), stage.mjs (assembles the package with
+          the binaries of both platforms in npm/dist), smoke-test.mjs (installs it and runs it like an MCP client)
 .github/workflows/   build.yml (both platforms), ci.yml, release.yml
 CMakeLists.txt   Linux build only
 ```
