@@ -1,4 +1,4 @@
-# Linux build of Telehands (rc-agent + rc-mcp).
+# Linux build of Telehands (rc-agent, rc-mcp, rc-relay).
 # Windows is built with Telehands.sln (MSBuild); this file is for Linux only.
 #
 # Dependencies come from vcpkg in classic mode (no manifest):
@@ -52,7 +52,7 @@ endfunction()
 
 # ---- rc-agent: runs on the target machine ----
 add_executable(rc-agent
-  agent/main.cpp agent/server.cpp agent/network.cpp agent/firewall_posix.cpp agent/tunnel.cpp
+  agent/main.cpp agent/server.cpp agent/network.cpp agent/firewall_posix.cpp agent/tunnel.cpp agent/relay_client.cpp
   agent/tools.cpp agent/tools_shell.cpp agent/tools_fs.cpp agent/process_posix.cpp agent/tools_sys_posix.cpp
   ${RC_COMMON})
 set_target_properties(rc-agent PROPERTIES OUTPUT_NAME rc-agent-linux-x64)
@@ -63,3 +63,9 @@ rc_static(rc-agent)
 add_executable(rc-mcp mcp/main.cpp mcp/tools.cpp mcp/targets.cpp mcp/config.cpp ${RC_COMMON})
 target_link_libraries(rc-mcp PRIVATE ${RC_COMMON_LIBS})
 rc_static(rc-mcp)
+
+# ---- rc-relay: your own relay, on a server with a public address ----
+add_executable(rc-relay relay/main.cpp ${RC_COMMON})
+set_target_properties(rc-relay PROPERTIES OUTPUT_NAME rc-relay-linux-x64)
+target_link_libraries(rc-relay PRIVATE ${RC_COMMON_LIBS})
+rc_static(rc-relay)

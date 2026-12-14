@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Assembles the npm package telehands, ready to publish or test, in npm/dist/telehands (or --out DIR): the commands
-// telehands / rc-mcp / rc-agent from npm/telehands, the LICENSE, and the native programs of every platform given:
-//   native/win32-x64/rc-mcp.exe, rc-agent.exe   (with --win32-x64)
-//   native/linux-x64/rc-mcp, rc-agent           (with --linux-x64; fully static)
+// telehands / rc-mcp / rc-agent / rc-relay from npm/telehands, the LICENSE, and the native programs of every platform given:
+//   native/win32-x64/rc-mcp.exe, rc-agent.exe, rc-relay.exe   (with --win32-x64)
+//   native/linux-x64/rc-mcp, rc-agent, rc-relay               (with --linux-x64; fully static)
 // One package for all platforms: npm's spam detection refused platform package names like telehands-win32-x64.
 //
 //   node npm/stage.mjs <version> [--win32-x64 DIR] [--linux-x64 DIR] [--out DIR]
 //
-// DIR is a build output folder: bin/Release (rc-agent.exe, rc-mcp.exe) or bin/linux-x64 (rc-agent-linux-x64, rc-mcp).
+// DIR is a build output folder: bin/Release (rc-agent.exe, rc-mcp.exe, rc-relay.exe) or bin/linux-x64
+// (rc-agent-linux-x64, rc-mcp, rc-relay-linux-x64).
 // A release stages both platforms; CI stages only the one it built, to test it.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,8 +19,12 @@ const repoDir = path.dirname(npmDir);
 
 // package file -> names it may have in the build output folder
 const PLATFORMS = {
-  'win32-x64': { 'rc-agent.exe': ['rc-agent.exe'], 'rc-mcp.exe': ['rc-mcp.exe'] },
-  'linux-x64': { 'rc-agent': ['rc-agent-linux-x64', 'rc-agent'], 'rc-mcp': ['rc-mcp'] },
+  'win32-x64': { 'rc-agent.exe': ['rc-agent.exe'], 'rc-mcp.exe': ['rc-mcp.exe'], 'rc-relay.exe': ['rc-relay.exe'] },
+  'linux-x64': {
+    'rc-agent': ['rc-agent-linux-x64', 'rc-agent'],
+    'rc-mcp': ['rc-mcp'],
+    'rc-relay': ['rc-relay-linux-x64', 'rc-relay'],
+  },
 };
 
 function die(message) {

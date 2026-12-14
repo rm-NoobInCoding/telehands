@@ -2,7 +2,7 @@
 // Runs the staged npm packages (npm/dist, see stage.mjs) on this machine the way users do:
 //   1. `telehands` started like an MCP client starts it: initialize on stdin must come back from rc-mcp as
 //      serverInfo.name "telehands", and rc-mcp must exit by itself once stdin closes;
-//   2. `telehands agent --help` must reach rc-agent.
+//   2. `telehands agent --help` must reach rc-agent, `telehands relay --help` rc-relay.
 // With --install it first packs the package and installs the tarball into a temporary project, so the test also covers
 // what npm itself does: which files end up in the package and the executable bit.
 //
@@ -80,5 +80,14 @@ function agentHelp() {
   console.log('ok  telehands agent --help');
 }
 
+function relayHelp() {
+  const r = spawnSync(process.execPath, [cli, 'relay', '--help'], { encoding: 'utf8', timeout: 30000 });
+  if (r.status !== 0 || !/Usage: rc-relay/.test(r.stdout)) {
+    fail(`telehands relay --help: exit ${r.status}\n${r.stdout}${r.stderr}`);
+  }
+  console.log('ok  telehands relay --help');
+}
+
 await mcpHandshake();
 agentHelp();
+relayHelp();

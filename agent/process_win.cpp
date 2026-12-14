@@ -2,6 +2,7 @@
 #include "process.h"
 #include "../common/util.h"
 #include <fstream>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -79,8 +80,9 @@ bool BuildCommandLine(const std::string& shellIn, const std::string& command, st
     wchar_t tmpDir[MAX_PATH], tmpName[MAX_PATH];
     GetTempPathW(MAX_PATH, tmpDir);
     GetTempFileNameW(tmpDir, L"rcs", 0, tmpName);
+    // The empty rcsXXXX.tmp stays until the command ends (~WinChild): deleting it now would let a command started at
+    // the same moment get the same name and run this script file instead of its own.
     std::wstring ps1 = std::wstring(tmpName) + L".ps1";
-    DeleteFileW(tmpName);
     std::ofstream f(fs::path(ps1), std::ios::binary);
     f << "\xEF\xBB\xBF" << script;
     f.close();
@@ -101,7 +103,10 @@ public:
         if (readPipe) CloseHandle(readPipe);
         if (process) CloseHandle(process);
         if (job) CloseHandle(job);
-        if (!tempFile.empty()) DeleteFileW(tempFile.c_str());
+        if (!tempFile.empty()) {
+            DeleteFileW(tempFile.c_str());
+            DeleteFileW(tempFile.substr(0, tempFile.size() - 4).c_str());   // the rcsXXXX.tmp placeholder
+        }
     }
 
     void Pump(const std::function<void(const char*, size_t)>& sink, const std::atomic<bool>& stop) override {
@@ -148,7 +153,21 @@ std::unique_ptr<Child> StartShell(const std::string& shell, const std::string& c
         li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
         SetInformationJobObject(c->job, JobObjectExtendedLimitInformation, &li, sizeof(li));
     }
-    STARTUPINFOW si{ sizeof(si) };
+    // The child inherits only its own stdin/stdout handles. With plain inheritance, a command started at the same
+    // moment as another would also inherit that one's pipe (its output would not end until both exit) and its open
+    // temp script (PowerShell: "cannot access the file because it is being used by another process").
+    HANDLE inherit[2] = { wr, nul };
+    SIZE_T attrSize = 0;
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &attrSize);
+    std::vector<char> attrBuf(attrSize);
+    auto attrs = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attrBuf.data());
+    bool haveList = InitializeProcThreadAttributeList(attrs, 1, 0, &attrSize) &&
+                    UpdateProcThreadAttribute(attrs, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherit,
+                                              (nul == INVALID_HANDLE_VALUE ? 1 : 2) * sizeof(HANDLE), nullptr, nullptr);
+    STARTUPINFOEXW six{};
+    six.StartupInfo.cb = sizeof(six);
+    six.lpAttributeList = haveList ? attrs : nullptr;
+    STARTUPINFOW& si = six.StartupInfo;
     si.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
     si.wShowWindow = SW_HIDE;
     si.hStdInput = nul; si.hStdOutput = wr; si.hStdError = wr;
@@ -168,8 +187,10 @@ std::unique_ptr<Child> StartShell(const std::string& shell, const std::string& c
     }
     env.push_back(L'\0');
     BOOL ok = CreateProcessW(nullptr, cmdline.data(), nullptr, nullptr, TRUE,
-                             CREATE_NO_WINDOW | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT, env.data(), wcwd.c_str(), &si, &pi);
+                             CREATE_NO_WINDOW | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | (haveList ? EXTENDED_STARTUPINFO_PRESENT : 0),
+                             env.data(), wcwd.c_str(), &si, &pi);
     if (!ok) err = "CreateProcess: " + SysErrorText();
+    if (haveList) DeleteProcThreadAttributeList(attrs);
     CloseHandle(wr);     // so EOF arrives when the children exit
     CloseHandle(nul);
     if (!ok) return nullptr;

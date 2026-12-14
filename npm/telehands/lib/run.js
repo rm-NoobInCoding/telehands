@@ -1,5 +1,5 @@
 'use strict';
-// Starts one of the native Telehands programs (rc-mcp or rc-agent) for this platform from the package's native/
+// Starts one of the native Telehands programs (rc-mcp, rc-agent or rc-relay) for this platform from the package's native/
 // folder (see npm/stage.mjs). Arguments, stdin/stdout/stderr, the exit code and termination signals pass straight
 // through, so an MCP client talks to rc-mcp directly.
 const { spawn } = require('node:child_process');

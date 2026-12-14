@@ -69,7 +69,8 @@ int PrintClientConfig(const fs::path& selfExe) {
         "    (no arguments)\n\n"
         "Then, on the target machine, run rc-agent and tell your AI agent the details it shows, e.g.\n"
         "    \"connect to Telehands ID 482 913 607\"\n"
-        "    \"connect to Telehands at https://word-word-word.trycloudflare.com, ID 482 913 607\"\n\n"
+        "    \"connect to Telehands at https://5331760784f8fe.app.lhr.life, ID 482 913 607\"\n"
+        "    \"connect to Telehands at https://relay.example.com/k3j9x2m4pq, ID 482 913 607\"   (your own relay, rc-relay)\n\n"
         "Long commands: set the client's tool timeout to about an hour (run_command allows up to 3600 s).\n"
         "Tip: start your AI agent in " << ws << " - its AGENTS.md / CLAUDE.md tell the agent to use only the remote tools.\n\n"
 

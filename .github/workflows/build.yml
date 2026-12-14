@@ -1,4 +1,4 @@
-# Builds rc-agent and rc-mcp for Windows x64 (MSBuild) and Linux x64 (CMake, fully static), tests the npm package
+# Builds rc-agent, rc-mcp and rc-relay for Windows x64 (MSBuild) and Linux x64 (CMake, fully static), tests the npm package
 # against the new binaries, and uploads the binaries as the artifacts "windows-x64" and "linux-x64".
 # Used by ci.yml (pushes, pull requests) and release.yml (version tags).
 name: Build
@@ -73,6 +73,7 @@ jobs:
           path: |
             bin/Release/rc-agent.exe
             bin/Release/rc-mcp.exe
+            bin/Release/rc-relay.exe
           if-no-files-found: error
 
   linux:
@@ -123,4 +124,5 @@ jobs:
           path: |
             bin/linux-x64/rc-agent-linux-x64
             bin/linux-x64/rc-mcp
+            bin/linux-x64/rc-relay-linux-x64
           if-no-files-found: error

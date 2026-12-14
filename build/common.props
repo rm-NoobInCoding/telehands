@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Settings shared by rc-agent and rc-host: C++20, static CRT, vcpkg classic mode with static triplet. -->
+<!-- Settings shared by rc-agent, rc-mcp and rc-relay: C++20, static CRT, vcpkg classic mode with static triplet. -->
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
     <OutDir>$(SolutionDir)bin\$(Configuration)\</OutDir>

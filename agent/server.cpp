@@ -74,6 +74,7 @@ struct AgentServer::State {
     Clock::time_point lockedUntil{};
     int sessionCounter = 0;
     std::map<std::string, Upload> uploads;   // key: session + "/" + upload id
+    std::map<std::string, httplib::Server::Handler> routes;   // "POST /rc/call" -> handler, for Dispatch
 
     // Splits "session\n<sealed>" (or "session\n@<upload id> <parts>"), opens it and checks dir/type/replay.
     bool OpenRequest(const httplib::Request& req, httplib::Response& res, const char* type,
@@ -148,14 +149,18 @@ AgentServer::AgentServer(const std::string& id, const json& info) : st_(std::mak
     svr.set_read_timeout(60, 0);
     svr.set_write_timeout(60, 0);
 
-    svr.Get("/", [](const httplib::Request&, httplib::Response& res) {
+    // Every route is served on the HTTP port and through Dispatch (requests forwarded by your own relay).
+    auto get = [&](const char* path, httplib::Server::Handler h) { st->routes[std::string("GET ") + path] = h; svr.Get(path, std::move(h)); };
+    auto post = [&](const char* path, httplib::Server::Handler h) { st->routes[std::string("POST ") + path] = h; svr.Post(path, std::move(h)); };
+
+    get("/", [](const httplib::Request&, httplib::Response& res) {
         res.set_content(std::string("Telehands agent ") + kVersion + ". Connect with the rc-mcp MCP server.\n", "text/plain");
     });
-    svr.Get("/rc/ping", [](const httplib::Request& req, httplib::Response& res) {
+    get("/rc/ping", [](const httplib::Request& req, httplib::Response& res) {
         res.set_content("rc-pong " + req.get_param_value("n"), "text/plain");
     });
 
-    svr.Post("/rc/pake1", [st](const httplib::Request& req, httplib::Response& res) {
+    post("/rc/pake1", [st](const httplib::Request& req, httplib::Response& res) {
         json in;
         try { in = json::parse(req.body); } catch (...) { JsonReply(res, 400, { {"error", "bad request"} }); return; }
         std::string sid = in.value("sid", "");
@@ -187,7 +192,7 @@ AgentServer::AgentServer(const std::string& id, const json& info) : st_(std::mak
         JsonReply(res, 200, { {"hs", hs}, {"Y", B64(serverPub)} });
     });
 
-    svr.Post("/rc/pake2", [st](const httplib::Request& req, httplib::Response& res) {
+    post("/rc/pake2", [st](const httplib::Request& req, httplib::Response& res) {
         json in;
         try { in = json::parse(req.body); } catch (...) { JsonReply(res, 400, { {"error", "bad request"} }); return; }
         Bytes32 confirm;
@@ -229,7 +234,7 @@ AgentServer::AgentServer(const std::string& id, const json& info) : st_(std::mak
     });
 
     // body: session "\n" upload-id "\n" index "\n" <bytes of the sealed message>
-    svr.Post("/rc/part", [st](const httplib::Request& req, httplib::Response& res) {
+    post("/rc/part", [st](const httplib::Request& req, httplib::Response& res) {
         size_t a = req.body.find('\n');
         size_t b = a == std::string::npos ? a : req.body.find('\n', a + 1);
         size_t c = b == std::string::npos ? b : req.body.find('\n', b + 1);
@@ -255,7 +260,7 @@ AgentServer::AgentServer(const std::string& id, const json& info) : st_(std::mak
         res.status = 204;
     });
 
-    svr.Post("/rc/call", [st](const httplib::Request& req, httplib::Response& res) {
+    post("/rc/call", [st](const httplib::Request& req, httplib::Response& res) {
         std::string sid; Key key; json msg;
         if (!st->OpenRequest(req, res, "call", sid, key, msg)) return;
         std::string jobId = msg.value("id", "");
@@ -286,7 +291,7 @@ AgentServer::AgentServer(const std::string& id, const json& info) : st_(std::mak
         st->SealedReply(res, key, st->WaitJob(sid, jobId, job, msg.value("seq", 0ULL)));
     });
 
-    svr.Post("/rc/wait", [st](const httplib::Request& req, httplib::Response& res) {
+    post("/rc/wait", [st](const httplib::Request& req, httplib::Response& res) {
         std::string sid; Key key; json msg;
         if (!st->OpenRequest(req, res, "wait", sid, key, msg)) return;
         std::string jobId = msg.value("id", "");
@@ -305,7 +310,7 @@ AgentServer::AgentServer(const std::string& id, const json& info) : st_(std::mak
         st->SealedReply(res, key, st->WaitJob(sid, jobId, job, msg.value("seq", 0ULL)));
     });
 
-    svr.Post("/rc/bye", [st](const httplib::Request& req, httplib::Response& res) {
+    post("/rc/bye", [st](const httplib::Request& req, httplib::Response& res) {
         std::string sid; Key key; json msg;
         if (!st->OpenRequest(req, res, "bye", sid, key, msg)) return;
         int number = 0;
@@ -334,6 +339,41 @@ void AgentServer::Start() { thread_ = std::thread([this] { svr_->listen_after_bi
 void AgentServer::Stop() {
     if (svr_) svr_->stop();
     if (thread_.joinable()) thread_.join();
+}
+
+void AgentServer::Dispatch(const ForwardedRequest& in, ForwardedResponse& out) {
+    const size_t q = in.target.find('?');
+    httplib::Request req;
+    req.method = in.method;
+    req.target = in.target;
+    req.path = in.target.substr(0, q);
+    req.body = in.body;
+    req.remote_addr = in.from;
+    if (!in.contentType.empty()) req.headers.emplace("Content-Type", in.contentType);
+    if (q != std::string::npos) {   // only /rc/ping has a parameter (n=<url-safe token>): no decoding needed
+        std::string query = in.target.substr(q + 1);
+        for (size_t pos = 0; pos <= query.size();) {
+            size_t amp = query.find('&', pos);
+            std::string kv = query.substr(pos, amp == std::string::npos ? std::string::npos : amp - pos);
+            size_t eq = kv.find('=');
+            if (!kv.empty()) req.params.emplace(kv.substr(0, eq), eq == std::string::npos ? "" : kv.substr(eq + 1));
+            if (amp == std::string::npos) break;
+            pos = amp + 1;
+        }
+    }
+    auto it = st_->routes.find(req.method + " " + req.path);   // routes is only written in the constructor
+    if (it == st_->routes.end()) {
+        out.status = 404;
+        out.body = "Not found";
+        out.contentType = "text/plain";
+        return;
+    }
+    httplib::Response res;
+    res.status = -1;
+    it->second(req, res);
+    out.status = res.status == -1 ? 200 : res.status;
+    out.body = std::move(res.body);
+    out.contentType = res.get_header_value("Content-Type");
 }
 
 int AgentServer::SessionCount() {

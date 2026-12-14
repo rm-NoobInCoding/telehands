@@ -1,4 +1,5 @@
 #include "transport.h"
+#include "util.h"
 
 namespace rc {
 
@@ -9,6 +10,18 @@ bool SplitUrl(const std::string& url, std::string& base, std::string& path) {
     base = url.substr(0, slash);
     path = slash == std::string::npos ? "/" : url.substr(slash);
     return true;
+}
+
+std::string NormalizeUrl(std::string a, int defaultPort) {
+    a = Trim(a);
+    while (!a.empty() && a.back() == '/') a.pop_back();
+    if (a.empty() || a.find("://") != std::string::npos) return a;
+    size_t slash = a.find('/');
+    std::string host = a.substr(0, slash), rest = slash == std::string::npos ? "" : a.substr(slash);
+    bool hasPort = host.find(':') != std::string::npos;
+    bool numeric = host.find_first_not_of("0123456789.:") == std::string::npos;
+    if (numeric || hasPort || host == "localhost") return "http://" + host + (hasPort ? "" : ":" + std::to_string(defaultPort)) + rest;
+    return "https://" + a;
 }
 
 HttpResult HttpGetUrl(const std::string& url, int timeoutSec, HttpRoute route) {

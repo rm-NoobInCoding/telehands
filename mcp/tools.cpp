@@ -19,8 +19,8 @@ Targets g_targets;
 
 const char* kInstructions =
     "Telehands: these tools act on REMOTE machines (Windows or Linux) running rc-agent, not on the computer this AI agent runs on. "
-    "First call connect with the ID the user gives you (and the address, if the user gives one, such as 85.12.4.7:8765 or "
-    "https://x.trycloudflare.com; for the local network the ID alone is enough). "
+    "First call connect with the ID the user gives you (and the address, if the user gives one, such as 85.12.4.7:8765, "
+    "https://x.lhr.life or a relay address like https://relay.example.com/k3j9x2m4pq; for the local network the ID alone is enough). "
     "connect reports the target's OS: PowerShell is the default shell on Windows targets, bash on Linux targets. "
     "All paths given to these tools are paths on the remote machine; only push_file/pull_file also take a local path. "
     "Work like you would locally: read_file before edit_file/write_file on existing files, prefer edit_file for changes, "
@@ -48,11 +48,12 @@ json ToolList() {
     };
     add("connect",
         "Connect to a remote machine running rc-agent. The user reads the details off the rc-agent window on that machine: "
-        "always a 9-digit ID (e.g. 482 913 607), plus an address for internet connections (e.g. 85.12.4.7:8765 or "
-        "https://word-word-word.trycloudflare.com). For the local network, the ID alone is enough: the machine is found automatically. "
+        "always a 9-digit ID (e.g. 482 913 607), plus an address for internet connections (e.g. 85.12.4.7:8765, "
+        "https://xxxx.lhr.life, or through the user's own relay http://203.0.113.5:8766/k3j9x2m4pq - pass it exactly, path included). "
+        "For the local network, the ID alone is enough: the machine is found automatically. "
         "Returns the machine's name, OS, user and default shell.",
         Schema({ {"id", Prop("string", "The 9-digit ID shown by rc-agent (spaces allowed)")},
-                 {"address", Prop("string", "Address shown by rc-agent, if any (IP:port or https URL). Omit on the local network.")} },
+                 {"address", Prop("string", "Address shown by rc-agent, if any (IP:port or a URL, with its path). Omit on the local network.")} },
                { "id" }, false));
     add("disconnect", "Disconnect from a remote machine.", Schema(json::object()));
     add("list_machines", "List connected remote machines with OS, user, working directory and shells.",

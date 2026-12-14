@@ -37,6 +37,10 @@ bool PakeFinish(const std::string& password, const std::string& sid, const Bytes
                 const Bytes32& clientPub, const Bytes32& serverPub, bool isClient, PakeKeys& out);
 bool EqualCT(const Bytes32& a, const Bytes32& b);
 
+// HMAC-SHA256 of `message` under a key of any length, url-safe base64 (the relay token proof).
+std::string Hmac(const std::string& key, const std::string& message);
+bool EqualStringsCT(const std::string& a, const std::string& b);   // constant time for equal lengths
+
 std::string B64(const Bytes32& b);
 bool FromB64(const std::string& s, Bytes32& out);
 

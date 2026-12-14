@@ -43,6 +43,10 @@ private:
 
 // Splits "https://host:port/a/b?c" into "https://host:port" and "/a/b?c".
 bool SplitUrl(const std::string& url, std::string& base, std::string& path);
+// Turns an address as people type it into a base URL: a full URL stays as it is; "85.12.4.7" or "host:port" (with a
+// path or not) becomes http://...:port (defaultPort when none is given); a bare domain name becomes https://, because
+// tunnels and reverse proxies serve HTTPS. Trailing slashes are removed.
+std::string NormalizeUrl(std::string address, int defaultPort);
 // GET a full URL, following up to 5 redirects.
 HttpResult HttpGetUrl(const std::string& url, int timeoutSec, HttpRoute route = HttpRoute::Auto);
 

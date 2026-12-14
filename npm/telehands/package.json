@@ -23,7 +23,8 @@
   "bin": {
     "telehands": "bin/telehands.js",
     "rc-mcp": "bin/rc-mcp.js",
-    "rc-agent": "bin/rc-agent.js"
+    "rc-agent": "bin/rc-agent.js",
+    "rc-relay": "bin/rc-relay.js"
   },
   "files": [
     "bin",

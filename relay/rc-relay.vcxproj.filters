@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Source Files"><UniqueIdentifier>{3d6c1e0a-5a43-4f7e-9d9b-6c1f2e8a7b31}</UniqueIdentifier></Filter>
+    <Filter Include="Common"><UniqueIdentifier>{b2e4f7a1-0c6d-4e8a-9f35-7d1a2c4b6e90}</UniqueIdentifier></Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="main.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="..\common\util.cpp"><Filter>Common</Filter></ClCompile>
+    <ClCompile Include="..\common\crypto.cpp"><Filter>Common</Filter></ClCompile>
+    <ClCompile Include="..\common\net.cpp"><Filter>Common</Filter></ClCompile>
+    <ClCompile Include="..\common\transport_win.cpp"><Filter>Common</Filter></ClCompile>
+    <ClCompile Include="..\common\transport_common.cpp"><Filter>Common</Filter></ClCompile>
+    <ClInclude Include="..\common\util.h"><Filter>Common</Filter></ClInclude>
+    <ClInclude Include="..\common\crypto.h"><Filter>Common</Filter></ClInclude>
+    <ClInclude Include="..\common\net.h"><Filter>Common</Filter></ClInclude>
+    <ClInclude Include="..\common\transport.h"><Filter>Common</Filter></ClInclude>
+    <ClInclude Include="..\common\protocol.h"><Filter>Common</Filter></ClInclude>
+    <ClInclude Include="..\common\log.h"><Filter>Common</Filter></ClInclude>
+  </ItemGroup>
+</Project>

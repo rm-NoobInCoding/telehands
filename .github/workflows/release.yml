@@ -105,18 +105,22 @@ jobs:
           win="telehands-$VERSION-windows-x64"
           lin="telehands-$VERSION-linux-x64"
           mkdir -p dist "$win/scripts" "$lin/scripts"
-          cp artifacts/windows-x64/rc-agent.exe artifacts/windows-x64/rc-mcp.exe README.md LICENSE "$win/"
+          cp artifacts/windows-x64/rc-agent.exe artifacts/windows-x64/rc-mcp.exe artifacts/windows-x64/rc-relay.exe README.md LICENSE "$win/"
           cp scripts/rc-claude.ps1 scripts/rc-claude.cmd "$win/scripts/"
           cp artifacts/linux-x64/rc-agent-linux-x64 "$lin/rc-agent"
+          cp artifacts/linux-x64/rc-relay-linux-x64 "$lin/rc-relay"
           cp artifacts/linux-x64/rc-mcp README.md LICENSE "$lin/"
-          cp scripts/rc-claude.sh "$lin/scripts/"
-          chmod 755 "$lin/rc-agent" "$lin/rc-mcp" "$lin/scripts/rc-claude.sh"
+          cp scripts/rc-claude.sh scripts/telehands-relay.service "$lin/scripts/"
+          chmod 755 "$lin/rc-agent" "$lin/rc-mcp" "$lin/rc-relay" "$lin/scripts/rc-claude.sh"
           zip -qr "dist/$win.zip" "$win"
           tar -czf "dist/$lin.tar.gz" "$lin"
-          # rc-agent on its own as well: it is the only file the target machine needs
+          # rc-agent on its own as well: it is the only file the target machine needs. rc-relay likewise for a server.
           cp artifacts/windows-x64/rc-agent.exe dist/rc-agent.exe
           cp artifacts/linux-x64/rc-agent-linux-x64 dist/rc-agent-linux-x64
-          chmod 755 dist/rc-agent-linux-x64
+          cp artifacts/windows-x64/rc-relay.exe dist/rc-relay.exe
+          cp artifacts/linux-x64/rc-relay-linux-x64 dist/rc-relay-linux-x64
+          cp scripts/telehands-relay.service dist/telehands-relay.service
+          chmod 755 dist/rc-agent-linux-x64 dist/rc-relay-linux-x64
           (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
 
       - name: Publish the release

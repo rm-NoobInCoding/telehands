@@ -5,8 +5,8 @@ machine, Windows or Linux, without installing the agent or logging into your acc
 commands, start background processes, read/edit/search files, take screenshots and copy files on the remote machine.
 Traffic is end-to-end encrypted with a key derived from a one-time ID (PAKE), also through free relays.
 
-This package contains `rc-mcp` (the MCP server your AI agent starts) and `rc-agent` (runs on the target), prebuilt for
-**Windows x64** and **Linux x64**. Needs Node.js 18 or newer.
+This package contains `rc-mcp` (the MCP server your AI agent starts), `rc-agent` (runs on the target) and `rc-relay`
+(your own relay server, optional), prebuilt for **Windows x64** and **Linux x64**. Needs Node.js 18 or newer.
 
 ## 1. On the machine the AI should work on
 
@@ -14,7 +14,8 @@ This package contains `rc-mcp` (the MCP server your AI agent starts) and `rc-age
 npx telehands agent
 ```
 
-It asks how the AI will reach it (local network, internet, or a free relay) and shows what to tell your agent:
+It asks how the AI will reach it (local network, internet, a free relay, or your own relay server) and shows what to tell
+your agent:
 
 ```
 Ready. Tell your AI agent:
@@ -49,7 +50,8 @@ Commands can run for up to an hour, so raise your client's MCP tool timeout (Cla
 |---|---|
 | `telehands` | the MCP server on stdin/stdout (same as `rc-mcp`) |
 | `telehands config` | setup for Claude Code, Codex, OpenClaw and generic JSON clients |
-| `telehands agent [options]` | the remote agent (same as `rc-agent`); `--lan`, `--internet`, `--relay`, `--port N`, ... see `--help` |
+| `telehands agent [options]` | the remote agent (same as `rc-agent`); `--lan`, `--internet`, `--relay`, `--relay-server ADDRESS`, `--port N`, ... see `--help` |
+| `telehands relay [options]` | your own relay (same as `rc-relay`), for a server with a public address: targets without one connect out to it with `telehands agent --relay-server ADDRESS --relay-token TOKEN`, and keep the same address. See [Your own relay server](https://github.com/rm-NoobInCoding/telehands#your-own-relay-server-rc-relay) |
 
 The ID works like a password while rc-agent runs: whoever has it (and the address) can act as that user on the target.
 Read the [security model](https://github.com/rm-NoobInCoding/telehands#security-model) before using it.

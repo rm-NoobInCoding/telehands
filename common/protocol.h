@@ -18,13 +18,32 @@
 //   POST /rc/bye    session "\n" sealed{dir:"m2a", t:"bye", seq}
 //   410 = unknown session (agent restarted), 409 = replayed seq.
 // seq numbers are unique per session (a sliding window rejects replays); dir stops reflection.
+//
+// Your own relay (rc-relay, relay/main.cpp) on a server with a public address, for targets without one. rc-agent
+// connects OUT to it over HTTP(S); AI agents reach the target at <relay>/<slot>/... and the relay hands those requests to
+// the agent, which answers them in-process. The relay only forwards: it never sees the ID or the session keys.
+//   GET  /_telehands/hello              -> {relay:"telehands", protocol, version, nonce, token: bool}
+//   POST /_telehands/register {protocol, nonce, proof, slot, claim, name, version}
+//        proof = HMAC-SHA256(relay token, "telehands-relay-v1|" nonce "|" slot "|" claim): the token itself is never sent.
+//        slot "" = give me a new one; a known slot with the same claim re-attaches (the address stays the same).
+//        -> {slot, url} | 401 wrong token | 409 slot owned by another claim | 429 too many wrong tokens | 503 full
+//   POST /_telehands/poll   {slot, claim, poller, ack}  (held up to kRelayPollSeconds)
+//        -> 204 nothing | 200 {id, method, target, type, client} "\n" <request body> | 404 unknown slot: register again
+//        ack = id of the request this poller received last. A request the poller never acknowledges (its answer to the
+//        poll was lost on the way) is delivered again.
+//   POST /_telehands/reply  {slot, claim, id, status, type} "\n" <response body>  -> 204
+//   ANY  /<slot>/<path>     the client's request, forwarded as ANY /<path>. 404 unknown slot, 502 the agent is not
+//        connected, 504 no answer in time.
 
 namespace rc {
-constexpr const char* kVersion = "0.2.0";
+constexpr const char* kVersion = "0.3.0";
 constexpr int kDefaultPort = 8765;          // agent TCP port (next free one is used if taken)
 constexpr int kDiscoveryPort = 8764;        // agent UDP discovery port (local network mode)
 constexpr int kCallWaitSeconds = 20;        // a call/wait request is answered after at most this long
 constexpr size_t kMaxToolOutput = 30000;    // bytes of text returned to the AI per call
 constexpr size_t kTransferChunk = 1024 * 1024;   // small enough for free relays' request limits
 constexpr int kIdDigits = 9;
+constexpr int kRelayPort = 8766;            // rc-relay's default TCP port
+constexpr int kRelayProtocol = 1;           // version of the /_telehands/ API between rc-agent and rc-relay
+constexpr int kRelayPollSeconds = 25;       // the relay answers a poll after at most this long (keeps NATs and proxies awake)
 } // namespace rc

@@ -51,6 +51,7 @@
     <ClCompile Include="network.cpp" />
     <ClCompile Include="firewall_win.cpp" />
     <ClCompile Include="tunnel.cpp" />
+    <ClCompile Include="relay_client.cpp" />
     <ClCompile Include="tools.cpp" />
     <ClCompile Include="tools_shell.cpp" />
     <ClCompile Include="process_win.cpp" />

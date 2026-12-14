@@ -1,0 +1,28 @@
+# systemd service for rc-relay, your own Telehands relay (README: "Your own relay server").
+#   sudo install -m 755 rc-relay-linux-x64 /usr/local/bin/rc-relay
+#   sudo cp telehands-relay.service /etc/systemd/system/
+#   sudo systemctl enable --now telehands-relay
+#   sudo cat /var/lib/telehands-relay/token     # the token for rc-agent --relay-token (made on the first start)
+#   journalctl -u telehands-relay -f            # activity
+# Open TCP port 8766 in the server's firewall (ufw allow 8766/tcp; and the cloud provider's firewall).
+# Behind a reverse proxy with HTTPS on this server (Caddy, nginx), add to ExecStart:
+#   --bind 127.0.0.1 --public-url https://relay.example.com
+[Unit]
+Description=Telehands relay (rc-relay)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/rc-relay --token-file /var/lib/telehands-relay/token
+DynamicUser=yes
+StateDirectory=telehands-relay
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

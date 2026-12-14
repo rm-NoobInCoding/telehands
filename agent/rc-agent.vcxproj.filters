@@ -11,6 +11,7 @@
     <ClCompile Include="network.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="firewall_win.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="tunnel.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="relay_client.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="tools.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="tools_shell.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="process_win.cpp"><Filter>Source Files</Filter></ClCompile>

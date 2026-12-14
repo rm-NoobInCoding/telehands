@@ -39,18 +39,6 @@ std::string Digits(const std::string& s) {
     return d;
 }
 
-// "192.168.1.20" -> http://192.168.1.20:8765, "x.trycloudflare.com" -> https://x.trycloudflare.com
-std::string NormalizeAddress(std::string a) {
-    a = Trim(a);
-    while (!a.empty() && a.back() == '/') a.pop_back();
-    if (a.find("://") != std::string::npos) return a;
-    std::string host = a.substr(0, a.find('/'));
-    bool hasPort = host.find(':') != std::string::npos;
-    bool numeric = !host.empty() && host.find_first_not_of("0123456789.:") == std::string::npos;
-    if (numeric || hasPort || host == "localhost") return "http://" + a + (hasPort ? "" : ":" + std::to_string(kDefaultPort));
-    return "https://" + a;   // a domain name: tunnels and reverse proxies serve HTTPS
-}
-
 struct Session { std::string session; Key key; json info; };
 
 // PAKE with the ID, then the agent proves it knew the ID too.
@@ -152,8 +140,8 @@ bool Exchange(Target& t, const char* path, const char* type, json body, int dead
         } else {
             r = t.http.Post(path, session + "\n" + sealed, kCallWaitSeconds + 40);
             // A big request failing at the network level while small ones work: the relay limits request size
-            // (some reset it, some let it hang). Switch to parts.
-            if (!r.ok && sealed.size() > kSmallPart && t.maxBody > kSmallPart) {
+            // (some reset it, some let it hang, a reverse proxy answers 413). Switch to parts.
+            if ((!r.ok || r.status == 413) && sealed.size() > kSmallPart && t.maxBody > kSmallPart) {
                 t.maxBody = kSmallPart;
                 Log("Large requests to " + t.name + " fail; sending them in " + std::to_string(kSmallPart / 1024) + " KB parts from now on");
                 continue;
@@ -210,7 +198,7 @@ bool Targets::Connect(const std::string& address, const std::string& idIn, std::
                   "(e.g. 192.168.1.20:8765) and pass it as `address`. A firewall may block discovery.";
             return false;
         }
-    } else candidates.push_back(NormalizeAddress(address));
+    } else candidates.push_back(NormalizeUrl(address, kDefaultPort));
 
     std::string lastErr;
     for (auto& url : candidates) {

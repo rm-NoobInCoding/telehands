@@ -99,4 +99,17 @@ bool PakeFinish(const std::string& password, const std::string& sid, const Bytes
 
 bool EqualCT(const Bytes32& a, const Bytes32& b) { return sodium_memcmp(a.data(), b.data(), 32) == 0; }
 
+std::string Hmac(const std::string& key, const std::string& message) {
+    unsigned char mac[crypto_auth_hmacsha256_BYTES];
+    crypto_auth_hmacsha256_state st;
+    crypto_auth_hmacsha256_init(&st, reinterpret_cast<const unsigned char*>(key.data()), key.size());
+    crypto_auth_hmacsha256_update(&st, reinterpret_cast<const unsigned char*>(message.data()), message.size());
+    crypto_auth_hmacsha256_final(&st, mac);
+    return Base64UrlEncode(mac, sizeof(mac));
+}
+
+bool EqualStringsCT(const std::string& a, const std::string& b) {
+    return a.size() == b.size() && sodium_memcmp(a.data(), b.data(), a.size()) == 0;
+}
+
 } // namespace rc
